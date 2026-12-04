@@ -52,6 +52,7 @@
 .invitation-cancel { display: block; min-height: 36px; margin: 12px 0 0 auto; }
 .alert-dialog { border: 0; width: calc(100% - 36px); color: var(--ink); }
 .alert-dialog::backdrop { background: #0a1729a8; }
+.remove-member-button { display: block; margin: 12px auto 0; min-height: 44px; }
 .alert-dialog h2 { font-size: 20px; margin: 0 0 12px; }
 .alert-dialog p { font-size: 14px; line-height: 1.6; margin: 0 0 20px; }
 .alert-dialog[open] { animation: alert-fade-up 180ms ease-out both; }

@@ -9,6 +9,8 @@ import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.oauth2.core.user.OAuth2User
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.DeleteMapping
+import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -58,6 +60,14 @@ class ClubMemberController(
         @PathVariable clubId: Long,
         @PathVariable memberId: Long,
     ): ClubMemberResponse = memberService.deactivate(currentUserId(principal), clubId, memberId)
+
+    @DeleteMapping("/{memberId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun remove(
+        @AuthenticationPrincipal principal: OAuth2User?,
+        @PathVariable clubId: Long,
+        @PathVariable memberId: Long,
+    ) = memberService.remove(currentUserId(principal), clubId, memberId)
 
     @PutMapping("/{memberId}")
     fun update(

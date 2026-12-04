@@ -13,6 +13,7 @@ import InvitationOnboarding from './InvitationOnboarding';
 import AlertModal from './AlertModal';
 import AttendanceVotes from './AttendanceVotes';
 import MatchHistoryCard from './MatchHistoryCard';
+import RemoveMemberButton from './RemoveMemberButton';
 import MatchRecordSheet from './MatchRecordSheet';
 import { requestedClub, clubPageUrl } from './clubNavigation.mjs';
 import { disableVotePush } from './VotePushSettings';
@@ -106,6 +107,8 @@ export default function Home() {
   const club = clubs.find(c => c.id === clubId);
   const isManager = !user || Boolean(club?.manager);
   const myProfile = club?.members.find(member => member.mine);
+  const removalTarget = dialog === 'member' && screen === 'members' && isManager && !form.ownProfile
+    ? club?.members.find(member => member.id === form.id && !member.mine) : null;
   const activeMembers = club?.members.filter(m => m.active) ?? [];
   const positionExample = club?.sportType === 'BASKETBALL'
     ? '가드, 센터, 포워드를 골고루 나눠줘'
@@ -321,6 +324,23 @@ export default function Home() {
     const member = { ...form, id: form.id ?? uid(), name: form.name.trim(), position: form.position.trim(), rating, age: age ?? '', notes: form.notes?.trim() ?? '', active: form.active ?? true };
     if (updateClub(c => ({ ...c, members: form.id ? c.members.map(m => m.id === form.id ? member : m) : [...c.members, member] }))) closeDialog();
   }
+  function removeMember() {
+    if (!removalTarget) return;
+    const withoutMember = current => {
+      const members = current.members.filter(member => member.id !== removalTarget.id);
+      return { ...current, members, activeMemberCount: members.filter(member => member.active).length };
+    };
+    const finish = () => {
+      closeDialog();
+      setNotice(`${removalTarget.name}님을 회원 명단에서 삭제했습니다.`);
+    };
+    if (user) return serverOperation(async () => {
+      await api(`/api/clubs/${clubId}/members/${removalTarget.id}`, { method: 'DELETE' });
+      setClubs(current => current.map(c => c.id === clubId ? withoutMember(c) : c));
+      finish();
+    });
+    if (updateClub(withoutMember)) finish();
+  }
   function setUnknownRating() {
     const rated = activeMembers.filter(m => m.id !== form.id && Number.isInteger(m.rating));
     if (!rated.length) return setError('기준이 되는 능력치가 없습니다. 직접 입력해 주세요.');
@@ -447,6 +467,9 @@ export default function Home() {
     {dialog && dialog !== 'memberView' && <div className="overlay" onClick={closeDialog}><section className="modal" role="dialog" aria-modal="true" aria-labelledby="dialog-title" onClick={e => e.stopPropagation()}><div className="modal-heading"><div><div className="eyebrow blue">{dialog === 'club' ? 'NEW CLUB' : 'PLAYER PROFILE'}</div><h2 id="dialog-title">{dialog === 'club' ? '새 모임 만들기' : form.id ? '회원 정보 수정' : '새 회원 추가'}</h2></div><button className="close" onClick={closeDialog} aria-label="닫기">×</button></div><form aria-busy={busy} style={busy ? { pointerEvents: 'none' } : undefined} onSubmit={dialog === 'club' ? saveClub : saveMember}>
       <label>이름 <b>*</b><input maxLength={dialog === 'club' ? 40 : 100} value={form.name ?? ''} onChange={e => setForm({...form,name:e.target.value})} placeholder={dialog === 'club'?'예: 주말 농구 모임':'선수 이름'} /></label>
       {dialog === 'club' ? <><label>운동 종목 <b>*</b><select value={form.sport ?? '농구'} onChange={e => setForm({...form,sport:e.target.value})}>{['농구','풋살','축구','배구','야구','리그 오브 레전드','기타'].map(s=><option key={s}>{s}</option>)}</select></label>{!form.id && <ClubOwnerProfileFields sport={form.sport} profile={form.ownerProfile} onChange={ownerProfile => setForm({ ...form, ownerProfile })} />}</> : <><label>포지션 <b>*</b><input maxLength={50} value={form.position ?? ''} onChange={e => setForm({...form,position:e.target.value})} placeholder="예: 가드" /></label><RatingField sportType={sportCode(club?.sport)} rating={form.rating} onChange={rating => setForm({...form, rating})} /><label>나이 <small>선택</small><input type="number" min="0" max="130" value={form.age ?? ''} onChange={e => setForm({...form,age:e.target.value})} placeholder="입력 안 함" /></label>{!isLol(sportCode(club?.sport)) && <button type="button" className="text-button estimate" onClick={setUnknownRating}>실력을 잘 모르겠어요 · 모임 평균 기준 적용</button>}{!isLol(sportCode(club?.sport)) && <p className="help">활성 회원 평균에서 0.5점을 뺀 뒤 1~10 사이 정수로 반올림합니다.</p>}<label>추가 사항 <small>선택</small><textarea maxLength={1000} value={form.notes ?? ''} onChange={e => setForm({...form,notes:e.target.value})} placeholder="플레이 스타일 등" /></label>{form.id && isManager && !form.ownProfile && <label className="check-line"><input type="checkbox" disabled={Boolean(user && club?.members.find(m => m.id === form.id)?.active === false)} checked={form.active} onChange={e => setForm({...form,active:e.target.checked})}/> 활동 중인 회원</label>}</>}
-      {error && <p className="error" role="alert">{error}</p>}{storageError && <p className="error" role="alert">{storageError}</p>}<button className="primary" type="submit">{dialog === 'club' ? '모임 만들기' : '저장하기'} <span>→</span></button></form></section></div>}
+      {error && <p className="error" role="alert">{error}</p>}{storageError && <p className="error" role="alert">{storageError}</p>}<button className="primary" type="submit">{dialog === 'club' ? '모임 만들기' : '저장하기'} <span>→</span></button></form>
+      {removalTarget && <RemoveMemberButton name={removalTarget.name} guest={!user} busy={busy}
+        error={error || storageError} onRemove={removeMember} />}
+    </section></div>}
   </div>;
 }

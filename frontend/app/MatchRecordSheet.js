@@ -9,7 +9,10 @@ const accept = '.xlsx,.xls,.jpg,.jpeg,.png,.webp';
 async function fetchSheet(path, signal) {
   const response = await fetch(path, { signal, credentials: 'same-origin', cache: 'no-store' });
   if (response.status === 204) return null;
-  if (!response.ok) throw new Error('기록지를 불러오지 못했어요.');
+  if (response.status === 401) throw new Error('로그인 세션이 만료됐어요. 다시 로그인해 주세요.');
+  if (response.status === 403) throw new Error('이 경기 기록지를 열람할 권한이 없어요.');
+  if (response.status === 404) throw new Error('서버에서 경기 기록지 경로를 찾을 수 없어요 (404).');
+  if (!response.ok) throw new Error(`서버에서 기록지를 불러오지 못했어요 (${response.status}).`);
   const encoded = response.headers.get('Content-Disposition')?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
   const blob = await response.blob();
   return new File([blob], encoded ? decodeURIComponent(encoded) : '경기 기록지', { type: blob.type });
@@ -70,16 +73,22 @@ export default function MatchRecordSheet({ clubId, matchId, guest, canEdit, onNo
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [saveError, setSaveError] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const pendingRead = useRef(null);
   const path = `/api/clubs/${clubId}/matches/${matchId}/record-sheet`;
   useEffect(() => {
     const controller = new AbortController();
+    pendingRead.current = controller;
     async function load() {
       try {
         const original = guest ? await guestRecordSheet(clubId, matchId) : await fetchSheet(path, controller.signal);
         if (!controller.signal.aborted) setFile(original);
-      } catch {
-        if (!controller.signal.aborted) setError('기록지를 불러오지 못했어요.');
+      } catch (failure) {
+        if (!controller.signal.aborted) {
+          setError(guest ? '브라우저 저장 공간에서 기록지를 읽을 수 없어요.'
+            : failure instanceof TypeError ? '기록지 서버에 연결할 수 없어요. 네트워크 연결을 확인해 주세요.' : failure.message);
+        }
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
@@ -95,7 +104,7 @@ export default function MatchRecordSheet({ clubId, matchId, guest, canEdit, onNo
     if (!/\.(xlsx?|jpe?g|png|webp)$/i.test(selected.name) || !selected.size || selected.size > 4 * 1024 * 1024) {
       onNotice('4MB 이하의 엑셀 또는 사진 파일을 선택해 주세요.'); return;
     }
-    setSaving(true);
+    setSaving(true); setSaveError('');
     try {
       if (guest) await guestRecordSheet(clubId, matchId, selected);
       else {
@@ -103,25 +112,34 @@ export default function MatchRecordSheet({ clubId, matchId, guest, canEdit, onNo
         body.append('file', selected);
         await api(path, { method: 'PUT', body });
       }
+      pendingRead.current?.abort();
+      setLoading(false); setError('');
       setFile(selected); setSelected(null); form.reset();
       onNotice('경기 기록지를 저장했어요.');
     } catch (failure) {
-      onNotice(guest ? '기록지를 저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.' : failure.message);
+      const message = guest ? '기록지를 저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.'
+        : failure instanceof TypeError ? '기록지 서버에 연결할 수 없어요. 네트워크 연결을 확인해 주세요.' : failure.message;
+      setSaveError(message);
+      onNotice(message);
     } finally { setSaving(false); }
   }
 
   return <section className="record-sheet" aria-labelledby="record-sheet-title">
     <h2 id="record-sheet-title">경기 기록지</h2>
-    {loading ? <p role="status">기록지를 불러오는 중…</p> : error ? <p>{error} <button className="text-button" onClick={() => {
+    {loading ? <p role="status">기록지를 불러오는 중…</p> : error ? <p role="status">{error} <button type="button" className="text-button" disabled={saving} onClick={() => {
       setError(''); setLoading(true); setAttempt(value => value + 1);
-    }}>다시 시도</button></p> : <>
-      {file ? <OriginalFile key={`${file.name}-${file.lastModified}`} file={file} /> : <p>등록된 기록지가 없어요.</p>}
-      {canEdit && <form onSubmit={save}>
-        <label>엑셀 또는 사진 <small>· XLSX, XLS, JPG, PNG, WebP · 최대 4MB</small>
-          <input type="file" accept={accept} disabled={saving} onChange={event => setSelected(event.target.files[0] ?? null)} />
-        </label>
-        <button className="secondary" disabled={!selected || saving}>{saving ? '저장 중…' : file ? '기록지 교체' : '기록지 등록'}</button>
-      </form>}
-    </>}
+    }}>다시 시도</button></p> : file ? <OriginalFile key={`${file.name}-${file.lastModified}`} file={file} /> : <p>등록된 기록지가 없어요.</p>}
+    {canEdit && <form onSubmit={save}>
+      <label>엑셀 또는 사진 <small>· XLSX, XLS, JPG, PNG, WebP · 최대 4MB</small>
+        <input type="file" accept={accept} disabled={saving} onChange={event => {
+          setSelected(event.target.files[0] ?? null); setSaveError('');
+        }} />
+      </label>
+      {selected && (loading || error) && <small>이미 등록된 기록지가 있으면 선택한 파일로 교체됩니다.</small>}
+      {saveError && <p role="alert" className="error">{saveError}</p>}
+      <button type="submit" className="secondary" disabled={!selected || saving}>
+        {saving ? '저장 중…' : file ? '기록지 교체' : loading || error ? '기록지 저장' : '기록지 등록'}
+      </button>
+    </form>}
   </section>;
 }

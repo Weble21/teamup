@@ -67,6 +67,48 @@ class MatchServiceTest {
         service.confirm(ownerId, clubId, requestId, ids, roster, Instant.parse("2026-11-09T01:00:00Z"), "Game")
 
     @Test
+    fun `removing a roster member revokes only this club and preserves confirmed teams`() {
+        val match = confirm()
+        val target = users.save(User("Target"))
+        val targetId = target.id!!
+        val club = clubs.findById(clubId).orElseThrow()
+        memberships.save(ClubMembership(club, target))
+        val other = clubs.save(Club(target, "Other club", SportType.FUTSAL))
+        val player = members.findById(ids.first()).orElseThrow()
+        player.linkUser(target)
+        members.save(player)
+        assertFailsWith<ResponseStatusException> { memberService.remove(targetId, clubId, ids.last()) }
+        assertFailsWith<ResponseStatusException> { memberService.remove(targetId, other.id!!, ids.first()) }
+        memberService.remove(ownerId, clubId, ids.first())
+        memberService.remove(ownerId, clubId, ids.first())
+        assertEquals(ids.drop(1).toSet(), memberService.getMembers(ownerId, clubId).map { it.id }.toSet())
+        assertTrue(memberService.getMembers(ownerId, clubId, false).isEmpty())
+        assertEquals(3L, members.countByClubIdAndActiveTrue(clubId))
+        assertFailsWith<ResponseStatusException> { memberService.validateParticipants(ownerId, clubId, ids) }
+        assertFailsWith<ResponseStatusException> { memberService.update(ownerId, clubId, ids.first(), "Old", "PG", 50, null, null) }
+        assertFailsWith<ResponseStatusException> { service.detail(targetId, clubId, match.id) }
+        assertEquals(listOf(other.id), clubService.getMyClubs(targetId).map { it.id })
+        assertEquals(match, service.detail(ownerId, clubId, match.id))
+    }
+
+    @Test
+    fun `self removal uses leave and another manager can remove the representative`() {
+        val owner = users.findById(ownerId).orElseThrow()
+        val club = clubs.findById(clubId).orElseThrow()
+        val profile = members.findById(ids.first()).orElseThrow()
+        profile.linkUser(owner)
+        members.save(profile)
+        assertEquals(HttpStatus.CONFLICT, assertFailsWith<ResponseStatusException> {
+            memberService.remove(ownerId, clubId, ids.first())
+        }.statusCode)
+        val manager = users.save(User("Manager"))
+        memberships.save(ClubMembership(club, manager, true))
+        memberService.remove(manager.id!!, clubId, ids.first())
+        assertTrue(clubService.getMyClubs(ownerId).isEmpty())
+        assertTrue(clubService.getMyClub(manager.id!!, clubId).manager)
+    }
+
+    @Test
     fun `record sheet originals can be replaced by managers and read by club members`() {
         val match = confirm()
         assertNull(service.recordSheet(ownerId, clubId, match.id))

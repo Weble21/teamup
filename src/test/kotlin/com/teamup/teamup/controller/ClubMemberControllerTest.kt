@@ -24,6 +24,7 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
@@ -54,6 +55,16 @@ class ClubMemberControllerTest {
     private fun login() = oauth2Login().oauth2User(DefaultOAuth2User(
         listOf(SimpleGrantedAuthority("ROLE_USER")), mapOf("userId" to "7"), "userId",
     ))
+
+    @Test
+    fun `member removal requires login and csrf and uses the scoped member ID`() {
+        val path = "/api/clubs/3/members/5"
+        mvc.perform(delete(path).with(csrf())).andExpect(status().isUnauthorized)
+        mvc.perform(delete(path).with(login())).andExpect(status().isForbidden)
+        verifyNoInteractions(service)
+        mvc.perform(delete(path).with(login()).with(csrf())).andExpect(status().isNoContent)
+        verify(service).remove(7, 3, 5)
+    }
 
     @Test
     fun `bulk registration passes authenticated owner and validated members`() {

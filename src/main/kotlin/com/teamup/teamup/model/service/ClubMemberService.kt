@@ -64,11 +64,27 @@ class ClubMemberService(
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun remove(managerId: Long, clubId: Long, memberId: Long) {
+        val club = clubRepository.findManagedForUpdate(clubId, managerId)
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Club not found")
+        val member = memberRepository.findForUpdate(memberId, clubId)
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Member not found")
+        if (member.removed) return
+        member.user?.id?.let { targetId ->
+            if (targetId == managerId) throw ResponseStatusException(HttpStatus.CONFLICT, "본인은 모임 탈퇴를 이용해 주세요.")
+            // A co-manager removing the representative takes over the legacy owner reference.
+            if (club.owner.id == targetId) club.owner = users.getReferenceById(managerId)
+            memberships.findByClubIdAndUserId(clubId, targetId)?.let { memberships.delete(it) }
+        }
+        member.removeFromRoster()
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     fun deactivate(ownerId: Long, clubId: Long, memberId: Long): ClubMemberResponse {
         if (clubRepository.findManagedForUpdate(clubId, ownerId) == null) {
             throw ResponseStatusException(HttpStatus.NOT_FOUND, "Club not found")
         }
-        val member = memberRepository.findByIdAndClubId(memberId, clubId)
+        val member = memberRepository.findByIdAndClubIdAndRemovedFalse(memberId, clubId)
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Member not found")
         member.deactivate()
         return toResponse(member, clubId)
@@ -88,7 +104,7 @@ class ClubMemberService(
         if (clubRepository.findManagedForUpdate(clubId, ownerId) == null) {
             throw ResponseStatusException(HttpStatus.NOT_FOUND, "Club not found")
         }
-        val member = memberRepository.findByIdAndClubId(memberId, clubId)
+        val member = memberRepository.findByIdAndClubIdAndRemovedFalse(memberId, clubId)
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Member not found")
         member.updateDetails(name, position, rating, age, notes)
         return toResponse(member, clubId)
@@ -99,9 +115,9 @@ class ClubMemberService(
         val isOwner = clubRepository.findManaged(clubId, ownerId) != null
         if (!isOwner && !memberships.existsByClubIdAndUserId(clubId, ownerId)) throw ResponseStatusException(HttpStatus.NOT_FOUND, "Club not found")
         val members = if (active == null) {
-            memberRepository.findAllByClubIdOrderByIdDesc(clubId)
+            memberRepository.findAllByClubIdAndRemovedFalseOrderByIdDesc(clubId)
         } else {
-            memberRepository.findAllByClubIdAndActiveOrderByIdDesc(clubId, active)
+            memberRepository.findAllByClubIdAndRemovedFalseAndActiveOrderByIdDesc(clubId, active)
         }
         return members.map { member ->
             val own = member.user?.id == ownerId

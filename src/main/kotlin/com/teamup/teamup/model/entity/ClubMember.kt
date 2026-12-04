@@ -70,6 +70,16 @@ class ClubMember(
     }
 
     @field:Column(nullable = false)
+    var removed: Boolean = false
+        protected set
+
+    fun removeFromRoster() {
+        active = false
+        removed = true
+        user = null
+    }
+
+    @field:Column(nullable = false)
     var departed: Boolean = false
         protected set
 
