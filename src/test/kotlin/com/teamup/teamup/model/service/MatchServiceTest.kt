@@ -67,6 +67,31 @@ class MatchServiceTest {
         service.confirm(ownerId, clubId, requestId, ids, roster, Instant.parse("2026-11-09T01:00:00Z"), "Game")
 
     @Test
+    fun `record sheet originals can be replaced by managers and read by club members`() {
+        val match = confirm()
+        assertNull(service.recordSheet(ownerId, clubId, match.id))
+        val png = byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10, 0)
+        service.saveRecordSheet(ownerId, clubId, match.id, "기록.png", png)
+        val member = users.save(User("Member")).id!!
+        memberships.save(ClubMembership(clubs.findById(clubId).orElseThrow(), users.findById(member).orElseThrow()))
+        assertContentEquals(png, service.recordSheet(member, clubId, match.id)?.contents)
+        assertFailsWith<ResponseStatusException> { service.saveRecordSheet(member, clubId, match.id, "교체.png", png) }
+        assertFailsWith<ResponseStatusException> { service.saveRecordSheet(ownerId, clubId, match.id, "잘못된.xlsx", png) }
+        assertEquals("기록.png", service.recordSheet(ownerId, clubId, match.id)?.fileName)
+        val jpeg = byteArrayOf(-1, -40, -1, 0)
+        service.saveRecordSheet(ownerId, clubId, match.id, "교체.jpg", jpeg)
+        val saved = assertNotNull(service.recordSheet(member, clubId, match.id))
+        assertEquals("교체.jpg", saved.fileName)
+        assertContentEquals(jpeg, saved.contents)
+        val outsider = users.save(User("Outsider")).id!!
+        assertFailsWith<ResponseStatusException> { service.recordSheet(outsider, clubId, match.id) }
+        val otherClub = clubs.save(Club(users.findById(outsider).orElseThrow(), "Other", SportType.FUTSAL)).id!!
+        assertFailsWith<ResponseStatusException> { service.saveRecordSheet(outsider, otherClub, match.id, "교체.jpg", jpeg) }
+        assertFailsWith<ResponseStatusException> { service.recordSheet(outsider, otherClub, match.id) }
+        assertEquals(match, service.detail(member, clubId, match.id))
+    }
+
+    @Test
     fun `closed vote is linked to one match and later confirmation returns the existing record`() {
         val vote = votes.save(AttendanceVote(clubs.findById(clubId).orElseThrow(), "title", "place", LocalDate.now(), Instant.now().minusSeconds(1)))
         val first = service.confirm(ownerId, clubId, UUID.randomUUID(), ids, roster, null, null, vote.id!!)

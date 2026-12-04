@@ -25,6 +25,7 @@ class MatchService(
     private val assignmentService: TeamAssignmentService,
     private val memberships: ClubMembershipRepository,
     private val votes: AttendanceVoteRepository,
+    private val sheets: MatchRecordSheetRepository,
 ) {
     private fun ownedClub(ownerId: Long, clubId: Long): Club = clubs.findManagedForUpdate(clubId, ownerId)
         ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Club not found")
@@ -65,6 +66,38 @@ class MatchService(
             })
         }
         return response(match, clubId)
+    }
+
+    @Transactional(readOnly = true)
+    fun recordSheet(userId: Long, clubId: Long, matchId: Long): MatchRecordSheet? {
+        requireVisibleClub(userId, clubId)
+        requireMatch(clubId, matchId)
+        return sheets.findById(matchId).orElse(null)
+    }
+
+    @Transactional
+    fun saveRecordSheet(userId: Long, clubId: Long, matchId: Long, name: String, contents: ByteArray) {
+        ownedClub(userId, clubId)
+        requireMatch(clubId, matchId)
+        val fileName = name.substringAfterLast('/').substringAfterLast('\\').trim()
+        if (fileName.length !in 1..255 || fileName.any { it.isISOControl() } || contents.isEmpty() || contents.size > 4 * 1024 * 1024) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid record sheet")
+        }
+        fun startsWith(vararg bytes: Int, offset: Int = 0) =
+            bytes.indices.all { offset + it < contents.size && (contents[offset + it].toInt() and 255) == bytes[it] }
+        val mediaType = when (fileName.substringAfterLast('.').lowercase()) {
+            "jpg", "jpeg" -> if (startsWith(255, 216, 255)) "image/jpeg" else null
+            "png" -> if (startsWith(137, 80, 78, 71, 13, 10, 26, 10)) "image/png" else null
+            "webp" -> if (startsWith(82, 73, 70, 70) && startsWith(87, 69, 66, 80, offset = 8)) "image/webp" else null
+            "xls" -> if (startsWith(208, 207, 17, 224, 161, 177, 26, 225)) "application/vnd.ms-excel" else null
+            "xlsx" -> if (startsWith(80, 75, 3, 4)) "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" else null
+            else -> null
+        } ?: throw ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Unsupported record sheet")
+        sheets.save(MatchRecordSheet(matchId, fileName, mediaType, contents))
+    }
+
+    private fun requireMatch(clubId: Long, matchId: Long) {
+        if (!matches.existsByIdAndClubId(matchId, clubId)) throw ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found")
     }
 
     @Transactional(readOnly = true)

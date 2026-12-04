@@ -4,6 +4,7 @@ import com.teamup.teamup.config.SecurityConfig
 import com.teamup.teamup.model.auth.SocialOAuth2UserService
 import com.teamup.teamup.model.auth.SocialOidcUserService
 import com.teamup.teamup.model.entity.SportType
+import com.teamup.teamup.model.entity.MatchRecordSheet
 import com.teamup.teamup.model.service.MatchService
 import com.teamup.teamup.view.MatchResponse
 import org.junit.jupiter.api.Test
@@ -14,6 +15,9 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
 import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
+import org.springframework.http.HttpMethod
+import org.springframework.http.ContentDisposition
+import org.springframework.mock.web.MockMultipartFile
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User
@@ -48,6 +52,22 @@ class MatchControllerTest {
         mvc.perform(post("/api/clubs/3/matches").with(login()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))
             .andExpect(status().isCreated).andExpect(header().string("Location", "/api/clubs/3/matches/9"))
             .andExpect(jsonPath("$.id").value(9))
+    }
+
+    @Test
+    fun `sheet endpoints accept multipart uploads and return the original Korean filename and bytes`() {
+        val path = "/api/clubs/3/matches/9/record-sheet"
+        val bytes = byteArrayOf(-1, -40, -1, 0)
+        val file = MockMultipartFile("file", "경기 기록.jpg", "image/jpeg", bytes)
+        mvc.perform(multipart(HttpMethod.PUT, path).file(file).with(login())).andExpect(status().isForbidden)
+        mvc.perform(multipart(HttpMethod.PUT, path).file(file).with(login()).with(csrf())).andExpect(status().isNoContent)
+        org.mockito.Mockito.verify(service).saveRecordSheet(7, 3, 9, file.originalFilename, bytes)
+        mvc.perform(get(path)).andExpect(status().isUnauthorized)
+        mvc.perform(get(path).with(login())).andExpect(status().isNoContent)
+        `when`(service.recordSheet(7, 3, 9)).thenReturn(MatchRecordSheet(9, "경기 기록.jpg", "image/jpeg", bytes))
+        val result = mvc.perform(get(path).with(login())).andExpect(status().isOk)
+            .andExpect(content().contentType(MediaType.IMAGE_JPEG)).andExpect(content().bytes(bytes)).andReturn()
+        kotlin.test.assertEquals("경기 기록.jpg", ContentDisposition.parse(result.response.getHeader("Content-Disposition")!!).filename)
     }
 
     @Test

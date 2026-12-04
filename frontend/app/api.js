@@ -1,6 +1,6 @@
 export async function api(path, options = {}) {
   const headers = { ...options.headers };
-  if (options.body) headers['Content-Type'] = 'application/json';
+  if (options.body && !(options.body instanceof FormData)) headers['Content-Type'] = 'application/json';
   if (options.method && options.method !== 'GET') {
     const tokenResponse = await fetch('/api/auth/csrf', { credentials: 'same-origin', cache: 'no-store' });
     if (!tokenResponse.ok) {
@@ -27,7 +27,12 @@ export async function api(path, options = {}) {
     }
     const invitationMessage = path.startsWith('/api/invitations/') && response.status === 404
       ? '유효하지 않은 초대 링크입니다. 모임 관리자에게 새 링크를 요청해 주세요.' : null;
-    const failure = new Error(invitationMessage || messages[response.status] || '서버 요청에 실패했습니다. 잠시 후 다시 시도해 주세요.');
+    const sheetMessage = path.endsWith('/record-sheet') && ({
+      400: '파일 이름과 크기를 확인해 주세요.',
+      413: '4MB 이하의 파일을 선택해 주세요.',
+      415: '파일 형식을 확인해 주세요. 엑셀 또는 사진만 등록할 수 있어요.',
+    })[response.status];
+    const failure = new Error(invitationMessage || sheetMessage || messages[response.status] || '서버 요청에 실패했습니다. 잠시 후 다시 시도해 주세요.');
     failure.status = response.status;
     throw failure;
   }
