@@ -125,6 +125,15 @@ class MatchServiceTest {
         val saved = assertNotNull(service.recordSheet(member, clubId, match.id))
         assertEquals("교체.jpg", saved.fileName)
         assertContentEquals(jpeg, saved.contents)
+        assertEquals(HttpStatus.UNSUPPORTED_MEDIA_TYPE, assertFailsWith<ResponseStatusException> {
+            service.saveRecordSheet(ownerId, clubId, match.id, "기록.XLSM", png)
+        }.statusCode)
+        val macroWorkbook = byteArrayOf(80, 75, 3, 4, 0)
+        service.saveRecordSheet(ownerId, clubId, match.id, "기록.XLSM", macroWorkbook)
+        val savedWorkbook = assertNotNull(service.recordSheet(member, clubId, match.id))
+        assertEquals("기록.XLSM", savedWorkbook.fileName)
+        assertEquals("application/vnd.ms-excel.sheet.macroEnabled.12", savedWorkbook.mediaType)
+        assertContentEquals(macroWorkbook, savedWorkbook.contents)
         val outsider = users.save(User("Outsider")).id!!
         assertFailsWith<ResponseStatusException> { service.recordSheet(outsider, clubId, match.id) }
         val otherClub = clubs.save(Club(users.findById(outsider).orElseThrow(), "Other", SportType.FUTSAL)).id!!

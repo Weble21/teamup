@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import { guestRecordSheet } from './guestRecordSheet';
 
-const accept = '.xlsx,.xls,.jpg,.jpeg,.png,.webp';
+const accept = '.xlsx,.xlsm,.xls,.jpg,.jpeg,.png,.webp';
+const workbookExtension = /\.xls[xm]?$/i;
 
 async function fetchSheet(path, signal) {
   const response = await fetch(path, { signal, credentials: 'same-origin', cache: 'no-store' });
@@ -61,7 +62,7 @@ function OriginalFile({ file }) {
       </button>
       <a ref={download} download={file.name}>원본 다운로드</a>
     </div>
-    {expanded && (/\.xlsx?$/i.test(file.name) ? <WorkbookPreview file={file} /> :
+    {expanded && (workbookExtension.test(file.name) ? <WorkbookPreview file={file} /> :
       /* eslint-disable-next-line @next/next/no-img-element -- local original, backed by a revocable blob URL */
       <img ref={photo} className="sheet-photo" alt="경기 기록지 원본" />)}
   </>;
@@ -101,7 +102,7 @@ export default function MatchRecordSheet({ clubId, matchId, guest, canEdit, onNo
     event.preventDefault();
     if (!selected || saving) return;
     const form = event.currentTarget;
-    if (!/\.(xlsx?|jpe?g|png|webp)$/i.test(selected.name) || !selected.size || selected.size > 4 * 1024 * 1024) {
+    if (!(workbookExtension.test(selected.name) || /\.(jpe?g|png|webp)$/i.test(selected.name)) || !selected.size || selected.size > 4 * 1024 * 1024) {
       onNotice('4MB 이하의 엑셀 또는 사진 파일을 선택해 주세요.'); return;
     }
     setSaving(true); setSaveError('');
@@ -130,7 +131,7 @@ export default function MatchRecordSheet({ clubId, matchId, guest, canEdit, onNo
       setError(''); setLoading(true); setAttempt(value => value + 1);
     }}>다시 시도</button></p> : file ? <OriginalFile key={`${file.name}-${file.lastModified}`} file={file} /> : <p>등록된 기록지가 없어요.</p>}
     {canEdit && <form onSubmit={save}>
-      <label>엑셀 또는 사진 <small>· XLSX, XLS, JPG, PNG, WebP · 최대 4MB</small>
+      <label>엑셀 또는 사진 <small>· XLSX, XLSM, XLS, JPG, PNG, WebP · 최대 4MB</small>
         <input type="file" accept={accept} disabled={saving} onChange={event => {
           setSelected(event.target.files[0] ?? null); setSaveError('');
         }} />

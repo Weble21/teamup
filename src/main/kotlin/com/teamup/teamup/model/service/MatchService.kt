@@ -91,6 +91,7 @@ class MatchService(
             "webp" -> if (startsWith(82, 73, 70, 70) && startsWith(87, 69, 66, 80, offset = 8)) "image/webp" else null
             "xls" -> if (startsWith(208, 207, 17, 224, 161, 177, 26, 225)) "application/vnd.ms-excel" else null
             "xlsx" -> if (startsWith(80, 75, 3, 4)) "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" else null
+            "xlsm" -> if (startsWith(80, 75, 3, 4)) "application/vnd.ms-excel.sheet.macroEnabled.12" else null
             else -> null
         } ?: throw ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Unsupported record sheet")
         sheets.save(MatchRecordSheet(matchId, fileName, mediaType, contents))
