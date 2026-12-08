@@ -16,7 +16,7 @@
 
 ## 응답 규칙
 
-Entity를 직접 반환하지 않고 JSON DTO를 사용한다. 미인증은 401, 잘못된 입력은 400, CSRF 실패는 403, 타인 소유 또는 없는 대상은 404다. 데이터 제약 충돌은 409다.
+Entity를 직접 반환하지 않고 JSON DTO를 사용한다. 미인증은 401, 잘못된 입력은 400, CSRF 실패는 403, 타인 소유 또는 없는 대상은 404다. 데이터 제약 충돌은 409다. 운동 일정 투표의 생성·마감 변경·종료는 가입한 모임원이 모임장이 아니면 403이다. 기록지 업로드는 업로드 한도 초과 시 413, 지원하지 않는 형식이면 415다. 서버 설정이 없는 선택 기능(Claude 분석, 푸시 구독)은 503이다.
 
 사용자 ID는 인증 세션에서 결정한다. 가입한 로그인 사용자는 모임의 멤버 목록·경기 기록 조회, 자신의 회원 정보 등록·수정과 빠른 팀 편성을 사용할 수 있다. 빠른 편성에서는 참석자 선택·편성 생성·검증·선수 교환·분석·경기 확정이 가능하다. 모임 수정, 타인 회원 관리, 초대 링크 관리와 운동 일정 투표의 관리·팀 확정은 모임장 전용이다.
 
@@ -53,6 +53,7 @@ Entity를 직접 반환하지 않고 JSON DTO를 사용한다. 미인증은 401,
 | GET | `/api/clubs/{clubId}/members` | 회원 목록, 최신 ID 순 |
 | PUT | `/api/clubs/{clubId}/members/{memberId}` | 회원 정보 전체 수정 |
 | PATCH | `/api/clubs/{clubId}/members/{memberId}/deactivate` | 비활성화, 반복 요청 가능 |
+| DELETE | `/api/clubs/{clubId}/members/{memberId}` | 모임장: 명단에서 삭제하고 연결 계정의 멤버십 해제, 과거 기록 보존, 반복 요청 가능, 204 |
 | POST | `/api/clubs/{clubId}/members/validate-participants` | 참석자 ID 검증 |
 | POST | `/api/clubs/{clubId}/team-assignments` | 능력치 기반 편성 후보, 선택적 자연어 조건 |
 | POST | `/api/clubs/{clubId}/team-assignments/analyze` | Claude 팀별 핵심 선수·전력 분석 |
@@ -61,10 +62,18 @@ Entity를 직접 반환하지 않고 JSON DTO를 사용한다. 미인증은 401,
 | POST | `/api/clubs/{clubId}/matches` | 경기 확정·스냅샷 저장, 201 |
 | GET | `/api/clubs/{clubId}/matches?page=0&size=20` | 경기 요약 페이지 |
 | GET | `/api/clubs/{clubId}/matches/{matchId}` | 경기 스냅샷 상세 |
+| GET | `/api/clubs/{clubId}/matches/{matchId}/record-sheet` | 모임원: 기록지 원본 다운로드, 없으면 204 |
+| PUT | `/api/clubs/{clubId}/matches/{matchId}/record-sheet` | 모임장: 기록지 1개 등록·교체(multipart `file`), 204 |
+| GET | `/api/vote-push/config` | 로그인 사용자: VAPID 공개 키 조회, 미설정 시 `null` |
+| PUT | `/api/vote-push/subscription` | 로그인 사용자: 기기 푸시 구독 저장·갱신, 204 |
+| POST | `/api/vote-push/subscription/status` | 로그인 사용자: 기기 구독 여부 확인 |
+| DELETE | `/api/vote-push/subscription` | 로그인 사용자: 기기 푸시 구독 해제, 204 |
 
-모임 응답의 `activeMemberCount`는 활성 회원 수다. 모임 목록은 회원 수를 한 번에 집계한다. 회원 목록은 관리자와 가입자에게 공개되며, `mine`은 로그인 사용자와 연결된 본인 정보인지 나타낸다. 같은 모임 가입자는 다른 회원의 나이와 메모를 포함한 모든 정보를 조회할 수 있다. `active=true`는 활성만, `false`는 비활성만, 생략은 전체다.
+모임 응답의 `activeMemberCount`는 활성 회원 수다. 모임 목록은 회원 수를 한 번에 집계한다. 회원 목록은 관리자와 가입자에게 공개되며, `mine`은 로그인 사용자와 연결된 본인 정보인지 나타낸다. 같은 모임 가입자는 다른 회원의 나이와 메모를 포함한 모든 정보를 조회할 수 있다. `active=true`는 활성만, `false`는 비활성만, 생략은 전체다. 삭제한 회원은 `active` 값과 관계없이 목록에서 제외된다.
 
 경기 목록의 각 항목에는 `attendanceVote`가 포함된다. 운동 일정에서 확정한 기록은 `{id, title, exerciseDate, location, closesAt}`이며, 빠른 팀 편성 기록은 `null`이다. 일정 정보는 목록 쿼리에서 함께 조회해 경기 수에 비례하는 추가 조회를 피한다. 화면에서는 `matchId`가 있는 일정을 투표 목록에서 제외하고 이전 경기 기록에 일정 카드로 표시한다. 마감됐지만 팀을 확정하지 않은 일정은 투표 목록에 남는다. 투표 API는 확정된 일정도 반환해 이전 경기 기록에서 참석·댓글 상세를 계속 열 수 있다.
+
+투표 생성은 `{"title":"26.11.24.(화) 장충체육관 운동","location":"장충체육관","exerciseDate":"2026-11-24","closesAt":"2026-11-23T12:00:00Z"}` 형식이며 204를 반환한다. 제목은 최대 150자, 장소는 최대 100자이고, `closesAt`은 요청 시각으로부터 최소 4시간 뒤여야 한다. 저장이 끝나면 푸시를 구독한 모임원에게 새 일정 알림을 보낸다. 참석 응답은 `PUT .../response`에 `{"choice":"ATTENDING"}`을 보내며 `ATTENDING`, `ABSENT`, `UNDECIDED` 중 하나다. 마감 후 응답·마감 변경은 409다. 마감 변경은 `{"closesAt":"..."}`이고 현재 이후 시각이어야 한다. 목록은 마감 시각 역순이며 각 항목은 `id`, `title`, `location`, `exerciseDate`, `closesAt`, `myChoice`, `responses`, `closed`, `comments`, `matchId`를 포함한다.
 
 투표 목록의 `closed`는 서버 시각 기준 종료 여부다. 투표 종료 요청은 세션·CSRF와 모임장 권한을 확인한다. 종료 시 기존 응답은 유지되고 마감 시간이 현재 시각으로 변경되어 추가 응답을 막는다. 이미 종료된 투표의 마감 시간은 수정할 수 없다. 종료 요청을 반복해도 마감 시간은 바뀌지 않는다.
 
@@ -134,6 +143,8 @@ Excel 회원 가져오기 기능은 제거되었으며, 회원 일괄 등록 API
 
 이름 1~100자, 포지션 1~50자, 능력치 1~100, 나이 0~130, 메모 최대 1000자. 나이·메모는 선택이다. PUT에서 선택 항목을 생략하면 기존 값이 삭제된다. 포지션은 현재 자유 입력이다. 비활성화는 삭제가 아니며 회원 정보 수정으로 재활성화되지 않는다.
 
+회원 삭제는 `DELETE /api/clubs/{clubId}/members/{memberId}`이며 모임장만 실행한다. 선수를 명단에서 제외(`removed=true`, `active=false`)하고, 계정과 연결된 선수라면 계정 연결과 해당 모임의 멤버십을 해제한다. 과거 경기 스냅샷은 보존된다. 삭제한 선수는 회원 목록·수정·비활성화·초대 후보에서 제외된다. 이미 삭제한 선수를 다시 요청해도 204다. 본인 선수는 409이며 모임 탈퇴를 이용한다. 대표 모임장(`ownerId`)의 선수를 다른 모임장이 삭제하면 요청한 모임장이 대표 모임장이 된다. 삭제된 계정은 초대 링크로 다시 가입할 수 있으며, 이때는 새 선수 정보로 등록한다.
+
 일괄 등록은 `{ "members": [{"name":"선수","position":"PG","rating":70}] }` 형식이며 전체 항목을 검증하고 하나의 트랜잭션으로 저장한다. 인증·CSRF·모임 소유권 검증은 단일 등록과 같다.
 
 편성 생성:
@@ -156,7 +167,7 @@ Excel 회원 가져오기 기능은 제거되었으며, 회원 일괄 등록 API
 
 모든 참석자는 현재 모임의 활성 회원이어야 한다. 빈 목록·중복·잘못된 ID·누락·초과 배정·빈 팀·2개 미만 팀·팀 간 2명 이상의 인원 차이는 거부한다. 합계와 평균은 DB의 현재 능력치로 재계산한다. 같은 입력은 같은 편성 후보를 반환하며 최적해는 보장하지 않는다.
 
-`conditionText`는 선택 사항이며 최대 500자, 한 줄에 하나씩 최대 5개다. 로그인 모드에서 한국어 문장을 로컬 다국어 문장 임베딩으로 관계 조건 또는 포지션 균형 조건으로 분류한다. 선수 이름은 임베딩 서비스에 전달하기 전에 `선수`로 바꾼다. 서버가 참석 선수의 이름 2명과 같은 팀·다른 팀 표현을 확인하고 해당 관계를 필수 제약으로 적용한다. 포지션 균형은 가능한 배치 중 우선순위를 높이는 조건이며 보장되는 최적해는 아니다. 해석이 불명확하거나 충돌하여 배치할 수 없으면 400을 반환한다. 응답의 `interpretedConditions`에 적용한 조건을 표시한다. 교환 요청에도 같은 `conditionText`를 보내야 관계 제약을 검증할 수 있다. 편성 결과의 Claude 분석은 별도 요청이다.
+`conditionText`는 선택 사항이며 최대 500자, 한 줄에 하나씩 최대 5개다. 로그인 모드에서 한국어 문장을 로컬 다국어 문장 임베딩으로 관계 조건 또는 포지션 균형 조건으로 분류한다. 선수 이름은 임베딩 서비스에 전달하기 전에 `선수`로 바꾼다. 서버가 참석 선수의 이름 2명과 같은 팀·다른 팀 표현을 확인하고 해당 관계를 필수 제약으로 적용한다. 포지션 균형은 가능한 배치 중 우선순위를 높이는 조건이며 보장되는 최적해는 아니다. 해석이 불명확하거나 충돌하여 배치할 수 없으면 400을 반환한다. 응답의 `interpretedConditions`에 적용한 조건을 표시한다. 탐색한 유효 후보의 팀 평균 차이가 모두 화면 단위 0.8 이상이면 `balanceLimited=true`이며, 화면은 조건상 균형에 한계가 있다고 안내한다. 교환 요청에도 같은 `conditionText`를 보내야 관계 제약을 검증할 수 있다. 편성 결과의 Claude 분석은 별도 요청이다.
 
 포지션 균형 조건에는 축구의 `LWB`, `MF`, `LW`, `ST` 및 농구의 `PG`, `SG`, `SF`, `PF`, `C`, `가드`, `포워드`, `센터` 같은 세부 표현을 사용할 수 있다. `PG`와 `포인트가드`, `C`와 `센터`처럼 같은 위치의 표기만 비교 시 정규화한다. 저장된 포지션 문자열은 변경하지 않는다. 같은 세부 위치가 한 팀에 몰리는 것을 우선 피하고, 같은 위치 계열도 고려한다. 이것은 최적 배치 보장이 아닌 휴리스틱이다.
 
@@ -179,6 +190,39 @@ Excel 회원 가져오기 기능은 제거되었으며, 회원 일괄 등록 API
 운동 일정에서 확정할 때는 같은 본문에 `attendanceVoteId`를 추가한다. 서버는 해당 모임의 종료된 투표인지 확인하고 투표를 잠가 일정당 경기 기록을 하나만 생성한다. 다른 요청 ID로 이미 확정한 일정을 다시 요청해도 기존 경기 기록을 반환한다. 빠른 팀 편성은 이 필드를 생략한다.
 
 목록은 `playedAt DESC, id DESC`로 정렬한다. `page`는 0부터, `size`는 1~100이다. 응답은 `{matches, page, hasNext}`이며 상세는 선택 시 따로 조회한다.
+
+### 경기 기록지
+
+경기마다 기록지 한 개를 저장한다. `PUT /api/clubs/{clubId}/matches/{matchId}/record-sheet`에 `multipart/form-data`의 `file` 파트로 보내며 모임장만 등록·교체할 수 있다. 다시 올리면 기존 파일을 교체한다.
+
+| 확장자 | 확인하는 파일 헤더 | 저장 미디어 타입 |
+| --- | --- | --- |
+| `.xlsx` | ZIP (`PK\x03\x04`) | `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` |
+| `.xlsm` | ZIP (`PK\x03\x04`) | `application/vnd.ms-excel.sheet.macroEnabled.12` |
+| `.xls` | OLE2 | `application/vnd.ms-excel` |
+| `.jpg`, `.jpeg` | JPEG | `image/jpeg` |
+| `.png` | PNG | `image/png` |
+| `.webp` | RIFF·WEBP | `image/webp` |
+
+- 파일명은 경로를 제거한 뒤 1~255자이고 제어 문자가 없어야 한다.
+- 빈 파일, 4MB 초과, 잘못된 파일명은 400이다.
+- multipart 한도(파일 4MB, 요청 5MB)를 넘으면 413이다.
+- 확장자를 지원하지 않거나 확장자와 헤더가 맞지 않으면 415다.
+- 모임장이 아니거나 다른 모임의 경기면 404다.
+
+`GET` 같은 경로는 모임원이 조회하며 저장된 바이트를 그대로 반환한다. 따라서 `.xlsm`의 VBA 데이터가 보존된다. 응답에는 저장한 미디어 타입, UTF-8 파일명을 포함한 `Content-Disposition: attachment`, `Cache-Control: no-store`를 적용한다. 기록지가 없으면 204다. 엑셀 미리보기는 브라우저 워커에서 셀 값만 읽는다. 게스트 모드의 기록지는 IndexedDB에만 저장하며 이 API를 사용하지 않는다.
+
+### 새 일정 푸시
+
+- `GET /api/vote-push/config`: `{"publicKey":"VAPID 공개 키 또는 null"}`. `WEB_PUSH_PUBLIC_KEY`, `WEB_PUSH_PRIVATE_KEY`, `WEB_PUSH_SUBJECT` 중 하나라도 비어 있으면 `null`이다.
+- `PUT /api/vote-push/subscription`: 브라우저 `PushSubscription`과 같은 `{"endpoint":"https://...","keys":{"p256dh":"...","auth":"..."}}`를 현재 계정에 저장하고 204를 반환한다. VAPID 미설정은 503이다.
+  - endpoint 조건: HTTPS, 기본 포트, 2048자 이하이며 FCM·Mozilla·Apple·Windows 푸시 서비스 호스트여야 한다.
+  - 키 조건: `p256dh`는 base64url 65바이트 비압축 공개 키, `auth`는 16바이트여야 한다.
+  - 조건을 어기면 400이다.
+- `POST /api/vote-push/subscription/status`: `{"endpoint":"..."}`를 보내면 `{"active":true}`처럼 현재 계정의 구독 여부를 반환한다.
+- `DELETE /api/vote-push/subscription`: `{"endpoint":"..."}`의 현재 계정 구독을 삭제하고 204를 반환한다. 구독이 없어도 204다.
+
+새 투표가 저장되면 대표 모임장과 해당 모임 가입 계정의 모든 구독 기기에 `{"clubId":1,"voteId":2}` 페이로드를 비동기로 보낸다. 푸시 서비스가 404·410을 반환한 구독은 삭제한다. 전송 실패는 투표 생성 결과에 영향을 주지 않는다. 서비스 워커는 [vote-push.js](../frontend/public/vote-push.js)다. 기존 기기 구독을 유지하려면 배포 간 같은 VAPID 키 쌍을 사용한다.
 
 ## 검증 명령
 
