@@ -3219,10 +3219,6 @@
             "type": "integer",
             "format": "int64"
           },
-          "keyPlayerReason": {
-            "type": "string",
-            "maxLength": 120
-          },
           "strength": {
             "type": "string",
             "maxLength": 160
@@ -3231,7 +3227,6 @@
         "required": [
           "teamNumber",
           "keyPlayerId",
-          "keyPlayerReason",
           "strength"
         ]
       },
@@ -3713,7 +3708,6 @@
         "type": "object",
         "required": [
           "sources",
-          "summary",
           "recommendations"
         ],
         "properties": {
@@ -3751,10 +3745,6 @@
               }
             }
           },
-          "summary": {
-            "type": "string",
-            "maxLength": 500
-          },
           "recommendations": {
             "type": "array",
             "items": {
@@ -3764,8 +3754,7 @@
                 "name",
                 "position",
                 "currentRating",
-                "recommendedRating",
-                "reason"
+                "recommendedRating"
               ],
               "properties": {
                 "memberId": {
@@ -3788,10 +3777,6 @@
                   "minimum": 10,
                   "maximum": 100,
                   "multipleOf": 10
-                },
-                "reason": {
-                  "type": "string",
-                  "maxLength": 300
                 }
               }
             }

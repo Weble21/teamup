@@ -26,11 +26,10 @@ class TeamAnalysisService(
         return TeamAnalysisResponse(assignment.teams.map { team ->
             val insight = byNumber.getValue(team.teamNumber).single()
             if (team.members.none { it.memberId == insight.keyPlayerId } ||
-                insight.keyPlayerReason.isBlank() || insight.keyPlayerReason.length > 120 ||
                 insight.strength.isBlank() || insight.strength.length > 160) {
                 throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "Invalid AI analysis")
             }
-            TeamInsightResponse(team.teamNumber, insight.keyPlayerId, insight.keyPlayerReason.trim(), insight.strength.trim())
+            TeamInsightResponse(team.teamNumber, insight.keyPlayerId, insight.strength.trim())
         })
     }
 }

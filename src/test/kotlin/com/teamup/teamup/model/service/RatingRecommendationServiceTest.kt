@@ -23,7 +23,7 @@ import kotlin.test.*
 
 /** Records each request and returns a canned answer instead of calling Claude. */
 class FakeRatingClient : ClaudeRatingRecommendationClient(JsonMapper(), "", "test-model") {
-    var answer = AiRatingResult("요약", emptyList())
+    var answer = AiRatingResult(emptyList())
     val calls = mutableListOf<Triple<List<RatingCandidate>, List<EvidenceMatch>, String?>>()
     override fun recommend(sport: SportType, candidates: List<RatingCandidate>, matches: List<EvidenceMatch>, note: String?): AiRatingResult {
         calls += Triple(candidates, matches, note)
@@ -66,7 +66,7 @@ class RatingRecommendationServiceTest {
     fun setup() {
         sheets.deleteAllInBatch(); participants.deleteAllInBatch(); teams.deleteAllInBatch(); matches.deleteAllInBatch()
         memberships.deleteAllInBatch(); members.deleteAllInBatch(); clubs.deleteAllInBatch(); users.deleteAllInBatch()
-        claude.calls.clear(); claude.answer = AiRatingResult("요약", emptyList())
+        claude.calls.clear(); claude.answer = AiRatingResult(emptyList())
         ownerId = users.save(User("Owner")).id!!
         clubId = clubs.save(Club(users.getReferenceById(ownerId), "Club", SportType.BASKETBALL)).id!!
         ids = (1..4).map { memberService.create(ownerId, clubId, "선수$it", "PG", it * 20, null, null).id }
@@ -121,16 +121,16 @@ class RatingRecommendationServiceTest {
     }
 
     @Test
-    fun `discards AI suggestions for unknown or removed players, bad scores, duplicates and empty reasons`() {
+    fun `discards AI suggestions for unknown or removed players, bad scores and duplicates`() {
         match(1, "기록.xlsx")
         memberService.remove(ownerId, clubId, ids[3])
-        claude.answer = AiRatingResult("두 경기 기록을 분석했습니다.", listOf(
-            AiRatingSuggestion(ids[0], 7, "득점 12점"),
-            AiRatingSuggestion(ids[0], 2, "중복"),
-            AiRatingSuggestion(ids[1], 11, "범위 밖"),
-            AiRatingSuggestion(ids[2], 5, "  "),
-            AiRatingSuggestion(ids[3], 6, "삭제한 선수"),
-            AiRatingSuggestion(999, 6, "없는 선수"),
+        claude.answer = AiRatingResult(listOf(
+            AiRatingSuggestion(ids[0], 7),
+            AiRatingSuggestion(ids[0], 2),
+            AiRatingSuggestion(ids[1], 11),
+            AiRatingSuggestion(ids[2], 0),
+            AiRatingSuggestion(ids[3], 6),
+            AiRatingSuggestion(999, 6),
         ))
 
         val result = service.recommend(ownerId, clubId, null)
@@ -139,7 +139,6 @@ class RatingRecommendationServiceTest {
         assertEquals(ids[0], item.memberId)
         assertEquals(20, item.currentRating)
         assertEquals(70, item.recommendedRating)
-        assertEquals("득점 12점", item.reason)
         assertFalse(claude.calls.single().first.any { it.memberId == ids[3] })
     }
 

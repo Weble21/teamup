@@ -17,11 +17,9 @@ data class RatingRecommendationItem(
     val position: String,
     val currentRating: Int,
     val recommendedRating: Int,
-    val reason: String,
 )
 
 data class RatingRecommendationResponse(
     val sources: List<RatingRecommendationSource>,
-    val summary: String,
     val recommendations: List<RatingRecommendationItem>,
 )

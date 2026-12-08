@@ -202,3 +202,5 @@
 .recommendation-change { font-size: 13px; color: var(--blue); }
 .recommendation-card.unchanged { opacity: .65; cursor: default; }
 .recommendation-disclaimer { margin: 16px 0 0; padding: 12px 14px; border-radius: 12px; background: #fff7e6; color: #8a5a00; font-size: 12px; }
+.ai-recommend-button { background: var(--navy); color: white; }
+.ai-recommend-button:hover { background: #1b335f; }

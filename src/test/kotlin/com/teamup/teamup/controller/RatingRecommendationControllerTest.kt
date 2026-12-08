@@ -49,9 +49,9 @@ class RatingRecommendationControllerTest {
         mvc.perform(post(path).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isUnauthorized)
         mvc.perform(post(path).with(login()).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden)
         verifyNoInteractions(service)
-        `when`(service.recommend(7, 3, "수비 좋아짐")).thenReturn(RatingRecommendationResponse(emptyList(), "요약", emptyList()))
+        `when`(service.recommend(7, 3, "수비 좋아짐")).thenReturn(RatingRecommendationResponse(emptyList(), emptyList()))
         mvc.perform(post(path).with(login()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))
-            .andExpect(status().isOk).andExpect(jsonPath("$.summary").value("요약"))
+            .andExpect(status().isOk).andExpect(jsonPath("$.recommendations").isArray)
         verify(service).recommend(7, 3, "수비 좋아짐")
     }
 

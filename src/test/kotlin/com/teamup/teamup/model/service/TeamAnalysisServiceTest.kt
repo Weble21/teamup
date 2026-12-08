@@ -30,8 +30,8 @@ class TeamAnalysisServiceTest {
         `when`(assignments.validate(7, 3, listOf(5L, 8L), roster)).thenReturn(TeamAssignmentResponse(3, teams))
         `when`(clubs.getMyClub(7, 3)).thenReturn(ClubResponse(3, "Club", SportType.BASKETBALL, 7))
         `when`(claude.analyze(SportType.BASKETBALL, teams)).thenReturn(listOf(
-            TeamInsightResponse(2, 8, "포지션과 능력치", "수비에 강점이 있습니다."),
-            TeamInsightResponse(1, 5, "높은 능력치", "균형 잡힌 전력입니다."),
+            TeamInsightResponse(2, 8, "수비에 강점이 있습니다."),
+            TeamInsightResponse(1, 5, "균형 잡힌 전력입니다."),
         ))
         assertEquals(listOf(1, 2), service.analyze(7, 3, listOf(5L, 8L), roster).teams.map { it.teamNumber })
     }
@@ -41,7 +41,7 @@ class TeamAnalysisServiceTest {
         `when`(assignments.validate(7, 3, listOf(5L, 8L), roster)).thenReturn(TeamAssignmentResponse(3, teams))
         `when`(clubs.getMyClub(7, 3)).thenReturn(ClubResponse(3, "Club", SportType.BASKETBALL, 7))
         `when`(claude.analyze(SportType.BASKETBALL, teams)).thenReturn(listOf(
-            TeamInsightResponse(1, 8, "핵심 선수", "전력 설명"), TeamInsightResponse(2, 5, "핵심 선수", "전력 설명"),
+            TeamInsightResponse(1, 8, "전력 설명"), TeamInsightResponse(2, 5, "전력 설명"),
         ))
         assertEquals(HttpStatus.BAD_GATEWAY, assertFailsWith<ResponseStatusException> {
             service.analyze(7, 3, listOf(5L, 8L), roster)

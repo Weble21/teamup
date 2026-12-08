@@ -55,7 +55,7 @@ class RecordSheetTextExtractor {
         }
 
     companion object {
-        const val MAX_SHEETS = 10
+        const val MAX_SHEETS = 3
         const val MAX_ROWS = 200
         const val MAX_COLUMNS = 32
     }

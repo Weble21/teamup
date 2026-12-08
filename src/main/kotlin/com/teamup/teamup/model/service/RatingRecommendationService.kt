@@ -54,15 +54,12 @@ class RatingRecommendationService(
             if (suggestion.recommendedScore !in 1..10 || !seen.add(candidate.memberId)) {
                 return@mapNotNull null
             }
-            val reason = suggestion.reason.trim().take(MAX_REASON_LENGTH)
-            if (reason.isEmpty()) return@mapNotNull null
             RatingRecommendationItem(
                 candidate.memberId, candidate.name, candidate.position,
                 evidence.currentRatings.getValue(candidate.memberId), suggestion.recommendedScore * 10,
-                reason,
             )
         }.sortedBy { it.name }
-        return RatingRecommendationResponse(evidence.sources, result.summary.trim().take(MAX_SUMMARY_LENGTH), items)
+        return RatingRecommendationResponse(evidence.sources, items)
     }
 
     private fun loadEvidence(managerId: Long, clubId: Long): Evidence {
@@ -107,7 +104,5 @@ class RatingRecommendationService(
     companion object {
         const val MAX_MATCHES = 3
         const val MAX_NOTE_LENGTH = 2000
-        private const val MAX_REASON_LENGTH = 300
-        private const val MAX_SUMMARY_LENGTH = 500
     }
 }

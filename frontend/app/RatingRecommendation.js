@@ -78,7 +78,7 @@ export default function RatingRecommendation({ clubId, sportType, onApplied, onN
   const applicable = result ? ratingsToApply(result.recommendations, selected).length : 0;
 
   return <>
-    <button type="button" className="secondary import-button" onClick={open}>AI 능력치 추천</button>
+    <button type="button" className="secondary import-button ai-recommend-button" onClick={open}>AI 능력치 추천</button>
     <dialog ref={dialog} className="modal rating-recommendation" aria-labelledby="rating-recommendation-title"
       onCancel={event => { event.preventDefault(); close(); }}>
       <div className="modal-heading">
@@ -108,7 +108,6 @@ export default function RatingRecommendation({ clubId, sportType, onApplied, onN
             <small className={source.analysis === 'FULL' ? '' : 'warning'}> · {analysisLabels[source.analysis]}</small>
           </div>)}
         </section>
-        {result.summary && <p className="help">{result.summary}</p>}
         {result.recommendations.length === 0
           ? <div className="empty">기록지에서 능력치를 판단할 근거를 찾지 못했어요.</div>
           : <div className="stack compact">{result.recommendations.map(item => {
@@ -118,7 +117,6 @@ export default function RatingRecommendation({ clubId, sportType, onApplied, onN
               <span>
                 <strong>{item.name} <small>{item.position}</small></strong>
                 <span className="recommendation-change">{formatRating(item.currentRating, sportType)} → <b>{formatRating(item.recommendedRating, sportType)}</b>{unchanged && ' (변경 없음)'}</span>
-                <small>{item.reason}</small>
               </span>
             </label>;
           })}</div>}

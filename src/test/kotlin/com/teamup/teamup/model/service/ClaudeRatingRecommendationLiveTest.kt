@@ -60,8 +60,7 @@ class ClaudeRatingRecommendationLiveTest {
             appendLine("model=${usage.model} elapsed=%.1fs".format(seconds))
             appendLine("inputTokens=${usage.inputTokens} outputTokens=${usage.outputTokens} cacheRead=${usage.cacheReadInputTokens} cacheWrite=${usage.cacheCreationInputTokens}")
             appendLine("estimatedCostUsd(Opus 5.5 list price)=%.4f".format(cost))
-            appendLine("summary=${result.summary}")
-            result.recommendations.forEach { appendLine("${it.memberId} ${players.first { p -> p.memberId == it.memberId }.name}: ${it.recommendedScore} - ${it.reason}") }
+            result.recommendations.forEach { appendLine("${it.memberId} ${players.first { p -> p.memberId == it.memberId }.name}: ${it.recommendedScore}") }
         }
         // Written as UTF-8 because the Windows test JVM's stdout encoding garbles Korean text.
         File("build/claude-live-test.txt").writeText(report, Charsets.UTF_8)

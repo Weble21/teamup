@@ -70,7 +70,7 @@ class TeamAssignmentControllerTest {
             .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden)
         verifyNoInteractions(analysis)
         `when`(analysis.analyze(7, 3, listOf(5L, 8L), listOf(listOf(5L), listOf(8L))))
-            .thenReturn(TeamAnalysisResponse(listOf(TeamInsightResponse(1, 5, "높은 능력치", "균형 잡힌 팀"))))
+            .thenReturn(TeamAnalysisResponse(listOf(TeamInsightResponse(1, 5, "균형 잡힌 팀"))))
         mvc.perform(post("/api/clubs/3/team-assignments/analyze").with(login()).with(csrf())
             .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk)
         verify(analysis).analyze(7, 3, listOf(5L, 8L), listOf(listOf(5L), listOf(8L)))

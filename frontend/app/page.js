@@ -42,7 +42,7 @@ function TeamInsight({ team, insight, status }) {
   if (status === 'unavailable') return <div className="team-insight"><small>AI 분석을 불러오지 못했습니다. 팀 편성은 그대로 사용할 수 있습니다.</small></div>;
   if (!insight) return null;
   const player = team.find(member => member.id === insight.keyPlayerId);
-  return <div className="team-insight"><strong>AI 팀 분석</strong><p><b>핵심 선수 · {player?.name}</b> — {insight.keyPlayerReason}</p><p><b>전력</b> — {insight.strength}</p><small>입력한 능력치와 포지션을 바탕으로 한 참고용 분석입니다.</small></div>;
+  return <div className="team-insight"><strong>AI 팀 분석</strong><p><b>핵심 선수</b> — {player?.name}</p><p><b>팀 전력</b> — {insight.strength}</p><small>입력한 능력치와 포지션을 바탕으로 한 참고용 분석입니다.</small></div>;
 }
 
 async function loadServerClubs() {
