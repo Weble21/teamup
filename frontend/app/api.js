@@ -32,7 +32,14 @@ export async function api(path, options = {}) {
       413: '4MB 이하의 파일을 선택해 주세요.',
       415: '파일 형식을 확인해 주세요. 엑셀 또는 사진만 등록할 수 있어요.',
     })[response.status];
-    const failure = new Error(invitationMessage || sheetMessage || messages[response.status] || '서버 요청에 실패했습니다. 잠시 후 다시 시도해 주세요.');
+    const recommendationMessage = path.endsWith('/rating-recommendations') && ({
+      409: '기록지가 등록된 경기나 활동 중인 선수가 없어요. 경기 기록에서 기록지를 먼저 등록해 주세요.',
+      502: 'AI 추천을 받지 못했어요. 잠시 후 다시 시도해 주세요.',
+      503: 'AI 추천이 설정되어 있지 않습니다. 서버 관리자에게 문의해 주세요.',
+    })[response.status];
+    const ratingsMessage = path.endsWith('/members/ratings') && response.status === 404
+      ? '선수 정보가 바뀌었어요. 회원 목록을 새로 불러온 뒤 다시 시도해 주세요.' : null;
+    const failure = new Error(invitationMessage || sheetMessage || recommendationMessage || ratingsMessage || messages[response.status] || '서버 요청에 실패했습니다. 잠시 후 다시 시도해 주세요.');
     failure.status = response.status;
     throw failure;
   }

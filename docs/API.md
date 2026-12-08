@@ -54,6 +54,8 @@ Entity를 직접 반환하지 않고 JSON DTO를 사용한다. 미인증은 401,
 | PUT | `/api/clubs/{clubId}/members/{memberId}` | 회원 정보 전체 수정 |
 | PATCH | `/api/clubs/{clubId}/members/{memberId}/deactivate` | 비활성화, 반복 요청 가능 |
 | DELETE | `/api/clubs/{clubId}/members/{memberId}` | 모임장: 명단에서 삭제하고 연결 계정의 멤버십 해제, 과거 기록 보존, 반복 요청 가능, 204 |
+| PATCH | `/api/clubs/{clubId}/members/ratings` | 모임장: 선택한 활성 선수의 능력치만 한 번에 변경 |
+| POST | `/api/clubs/{clubId}/rating-recommendations` | 모임장: 최근 기록지 최대 3개와 메모로 Claude 능력치 추천, 저장하지 않음 |
 | POST | `/api/clubs/{clubId}/members/validate-participants` | 참석자 ID 검증 |
 | POST | `/api/clubs/{clubId}/team-assignments` | 능력치 기반 편성 후보, 선택적 자연어 조건 |
 | POST | `/api/clubs/{clubId}/team-assignments/analyze` | Claude 팀별 핵심 선수·전력 분석 |
@@ -211,6 +213,32 @@ Excel 회원 가져오기 기능은 제거되었으며, 회원 일괄 등록 API
 - 모임장이 아니거나 다른 모임의 경기면 404다.
 
 `GET` 같은 경로는 모임원이 조회하며 저장된 바이트를 그대로 반환한다. 따라서 `.xlsm`의 VBA 데이터가 보존된다. 응답에는 저장한 미디어 타입, UTF-8 파일명을 포함한 `Content-Disposition: attachment`, `Cache-Control: no-store`를 적용한다. 기록지가 없으면 204다. 엑셀 미리보기는 브라우저 워커에서 셀 값만 읽는다. 게스트 모드의 기록지는 IndexedDB에만 저장하며 이 API를 사용하지 않는다.
+
+### AI 능력치 추천
+
+`POST /api/clubs/{clubId}/rating-recommendations`에 `{"note":"선택 메모"}`를 보낸다. `note`는 생략할 수 있으며 최대 2000자다. 모임장만 실행할 수 있고, 아니면 404다.
+
+1. 서버가 기록지가 등록된 경기 중 `playedAt DESC, id DESC` 순으로 최대 3개를 고른다. 기록지가 있는 경기나 활성 선수가 없으면 409다.
+2. 엑셀은 시트당 최대 200행·32열, 파일당 최대 10시트의 셀 값을 텍스트로 바꾼다. 수식은 저장된 계산 결과를 쓰고 매크로는 실행하지 않는다. 사진은 원본 이미지로 보낸다.
+3. Claude(`ANTHROPIC_RATING_MODEL`, 기본 `claude-opus-5-5`)에 기록지, 경기 당시 팀 구성·메모, 활성 선수의 ID·이름·포지션·현재 점수, 모임장 메모를 보낸다. 나이와 회원 추가 사항은 보내지 않는다.
+4. 응답에서 후보가 아닌 선수, 1~10 범위 밖 점수, 중복, 빈 근거를 버린다. 추천값은 `×10`해 rating 단위로 반환한다.
+
+```json
+{
+  "sources": [{"matchId": 12, "playedAt": "2026-11-29T01:00:00Z", "fileName": "기록.xlsx", "analysis": "FULL"}],
+  "summary": "최근 3경기 기록지를 분석했습니다.",
+  "recommendations": [{"memberId": 5, "name": "민수", "position": "PG", "currentRating": 50, "recommendedRating": 70, "reason": "3경기 평균 득점 14점"}]
+}
+```
+
+- `analysis`: `FULL`(전체 분석), `PARTIAL`(제한을 넘어 일부만 분석), `UNREADABLE`(엑셀을 읽지 못함).
+- 오류: `ANTHROPIC_API_KEY`가 없으면 503, Claude 호출 실패·거절·불완전 응답은 502다. Claude 호출 제한 시간은 100초다. Next.js 프록시 제한 시간은 `experimental.proxyTimeout`으로 120초로 늘렸다.
+- 이 요청은 아무것도 저장하지 않는다.
+
+모임장이 고른 추천은 `PATCH /api/clubs/{clubId}/members/ratings`에 `{"ratings":[{"memberId":5,"rating":70}]}`로 저장한다.
+- 항목은 1~100개이고 `rating`은 1~100이다. 같은 선수가 중복되면 400이다.
+- 해당 모임의 활성 선수가 아니면(삭제·비활성·다른 모임) 전체를 404로 거부한다.
+- 다른 필드는 유지하며 한 트랜잭션으로 저장한다. 응답은 변경한 회원 목록이다.
 
 ### 새 일정 푸시
 

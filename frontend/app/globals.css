@@ -189,3 +189,16 @@
 .install-app .text-button { flex-shrink: 0; min-height: 44px; }
 .install-app-help { margin-top: 12px; border-top: 1px solid #e7ebf0; padding-top: 6px; }
 .install-app-help strong { font-size: inherit; }
+.rating-recommendation { border: 0; width: calc(100% - 36px); color: var(--ink); }
+.rating-recommendation::backdrop { background: #0a1729a8; }
+.recommendation-sources { display: grid; gap: 6px; padding: 14px; border-radius: 12px; background: white; font-size: 12px; color: #52647d; }
+.recommendation-sources .warning { color: #b0565b; font-weight: 700; }
+.modal label.recommendation-card { display: flex; gap: 12px; align-items: flex-start; margin: 0; padding: 14px; border-radius: 12px; background: white; font-weight: 400; cursor: pointer; }
+.modal label.recommendation-card input { width: 20px; height: 20px; margin: 2px 0 0; flex-shrink: 0; accent-color: var(--blue); }
+.recommendation-card > span { display: grid; gap: 6px; }
+.recommendation-card strong { font-size: 14px; }
+.recommendation-card strong small { color: var(--muted); font-weight: 400; }
+.recommendation-card small { font-size: 12px; line-height: 1.6; color: #52647d; }
+.recommendation-change { font-size: 13px; color: var(--blue); }
+.recommendation-card.unchanged { opacity: .65; cursor: default; }
+.recommendation-disclaimer { margin: 16px 0 0; padding: 12px 14px; border-radius: 12px; background: #fff7e6; color: #8a5a00; font-size: 12px; }

@@ -8,6 +8,7 @@ import org.springframework.data.domain.Pageable
 import org.springframework.data.domain.Slice
 import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Query
 
 interface MatchRepository : JpaRepository<MatchRecord, Long> {
     fun findByClubIdAndRequestId(clubId: Long, requestId: String): MatchRecord?
@@ -17,6 +18,10 @@ interface MatchRepository : JpaRepository<MatchRecord, Long> {
     fun existsByIdAndClubId(id: Long, clubId: Long): Boolean
     @EntityGraph(attributePaths = ["attendanceVote"])
     fun findAllByClubIdOrderByPlayedAtDescIdDesc(clubId: Long, pageable: Pageable): Slice<MatchRecord>
+    @Query("""select m from MatchRecord m where m.club.id = :clubId
+        and exists (select s.matchId from MatchRecordSheet s where s.matchId = m.id)
+        order by m.playedAt desc, m.id desc""")
+    fun findRecentWithRecordSheets(clubId: Long, pageable: Pageable): List<MatchRecord>
 }
 
 interface MatchTeamRepository : JpaRepository<MatchTeam, Long>

@@ -26,6 +26,8 @@ dependencies {
 	}
 	implementation("org.bouncycastle:bcprov-jdk18on:1.83")
 	implementation("org.apache.httpcomponents:httpclient:4.5.14")
+	implementation("com.anthropic:anthropic-java:3.18.0")
+	implementation("org.apache.poi:poi-ooxml:5.5.1")
 	implementation("org.springframework.boot:spring-boot-starter-data-jpa")
 	implementation("org.springframework.boot:spring-boot-starter-flyway")
 	implementation("org.springframework.boot:spring-boot-starter-security")
@@ -62,5 +64,8 @@ tasks.withType<Test> {
 	useJUnitPlatform()
 	if (providers.gradleProperty("verifyMysql").isPresent) {
 		systemProperty("teamup.verifyMysql", "true")
+	}
+	if (providers.gradleProperty("verifyClaude").isPresent) {
+		systemProperty("teamup.verifyClaude", "true")
 	}
 }

@@ -2610,6 +2610,176 @@
           }
         }
       }
+    },
+    "/api/clubs/{clubId}/rating-recommendations": {
+      "post": {
+        "summary": "기록지 기반 AI 능력치 추천",
+        "description": "모임장만 실행한다. 기록지가 등록된 최근 경기 최대 3개, 경기 당시 팀 구성·메모, 활성 선수의 이름·포지션·능력치, 선택 메모를 Claude로 보내 추천을 받는다. 아무것도 저장하지 않는다.",
+        "parameters": [
+          {
+            "name": "clubId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "description": "GET /api/auth/csrf에서 받은 token",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "추천 결과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RatingRecommendation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "메모 2000자 초과"
+          },
+          "401": {
+            "description": "미인증"
+          },
+          "403": {
+            "description": "CSRF 실패"
+          },
+          "404": {
+            "description": "없는 모임 또는 모임장 아님"
+          },
+          "409": {
+            "description": "기록지가 있는 경기 또는 활성 선수 없음"
+          },
+          "502": {
+            "description": "Claude 호출 실패, 거절 또는 불완전 응답"
+          },
+          "503": {
+            "description": "ANTHROPIC_API_KEY 미설정"
+          }
+        }
+      }
+    },
+    "/api/clubs/{clubId}/members/ratings": {
+      "patch": {
+        "summary": "선택한 선수 능력치 일괄 변경",
+        "description": "모임장만 실행한다. 모든 대상이 해당 모임의 활성 선수여야 하며 한 트랜잭션으로 rating만 바꾼다.",
+        "parameters": [
+          {
+            "name": "clubId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "description": "GET /api/auth/csrf에서 받은 token",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "ratings"
+                ],
+                "properties": {
+                  "ratings": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "memberId",
+                        "rating"
+                      ],
+                      "properties": {
+                        "memberId": {
+                          "type": "integer",
+                          "format": "int64",
+                          "minimum": 1
+                        },
+                        "rating": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "변경한 회원",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Member"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "빈 목록, 범위 밖 점수 또는 중복 선수"
+          },
+          "401": {
+            "description": "미인증"
+          },
+          "403": {
+            "description": "CSRF 실패"
+          },
+          "404": {
+            "description": "없는 모임, 모임장 아님 또는 활성 선수가 아닌 대상"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3538,6 +3708,95 @@
         "required": [
           "endpoint"
         ]
+      },
+      "RatingRecommendation": {
+        "type": "object",
+        "required": [
+          "sources",
+          "summary",
+          "recommendations"
+        ],
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "matchId",
+                "playedAt",
+                "fileName",
+                "analysis"
+              ],
+              "properties": {
+                "matchId": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "playedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "fileName": {
+                  "type": "string"
+                },
+                "analysis": {
+                  "type": "string",
+                  "enum": [
+                    "FULL",
+                    "PARTIAL",
+                    "UNREADABLE"
+                  ],
+                  "description": "PARTIAL은 시트·행·열 제한을 넘어 일부만 분석했다는 뜻"
+                }
+              }
+            }
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "recommendations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "memberId",
+                "name",
+                "position",
+                "currentRating",
+                "recommendedRating",
+                "reason"
+              ],
+              "properties": {
+                "memberId": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "string"
+                },
+                "currentRating": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "recommendedRating": {
+                  "type": "integer",
+                  "minimum": 10,
+                  "maximum": 100,
+                  "multipleOf": 10
+                },
+                "reason": {
+                  "type": "string",
+                  "maxLength": 300
+                }
+              }
+            }
+          }
+        }
       }
     }
   }

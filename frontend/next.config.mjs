@@ -3,6 +3,10 @@ const nextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    // AI rating recommendations can take up to ~100 seconds on the backend (default proxy timeout: 30s).
+    proxyTimeout: 120_000,
+  },
   async headers() {
     return [{
       source: '/vote-push.js',

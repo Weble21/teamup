@@ -46,6 +46,25 @@ class ClubMemberService(
             toResponse(member, clubId)
         }
     }
+    /** Applies manager-approved ratings (for example AI recommendations) to active members in one transaction. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun applyRatings(managerId: Long, clubId: Long, ratings: Map<Long, Int>): List<ClubMemberResponse> {
+        if (clubRepository.findManagedForUpdate(clubId, managerId) == null) {
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "Club not found")
+        }
+        if (ratings.isEmpty() || ratings.size > 100 || ratings.any { (id, rating) -> id <= 0 || rating !in 1..100 }) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid ratings")
+        }
+        val members = memberRepository.findAllByClubIdAndActiveTrueAndIdIn(clubId, ratings.keys)
+        if (members.size != ratings.size) throw ResponseStatusException(HttpStatus.NOT_FOUND, "Member not found")
+        val byId = members.associateBy { checkNotNull(it.id) }
+        return ratings.map { (id, rating) ->
+            val member = byId.getValue(id)
+            member.updateDetails(member.name, member.position, rating, member.age, member.notes)
+            toResponse(member, clubId)
+        }
+    }
+
     @Transactional(readOnly = true)
     fun validateParticipants(ownerId: Long, clubId: Long, memberIds: List<Long?>): List<ClubMemberResponse> {
         if (clubRepository.findManaged(clubId, ownerId) == null && !memberships.existsByClubIdAndUserId(clubId, ownerId)) {

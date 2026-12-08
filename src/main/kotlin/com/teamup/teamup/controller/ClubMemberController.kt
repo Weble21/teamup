@@ -54,6 +54,17 @@ class ClubMemberController(
         @Valid @RequestBody request: ValidateParticipantsRequest,
     ): List<ClubMemberResponse> = memberService.validateParticipants(currentUserId(principal), clubId, request.memberIds)
 
+    @PatchMapping("/ratings")
+    fun applyRatings(
+        @AuthenticationPrincipal principal: OAuth2User?,
+        @PathVariable clubId: Long,
+        @Valid @RequestBody request: ApplyRatingsRequest,
+    ): List<ClubMemberResponse> {
+        val ratings = request.ratings.associate { it.memberId to it.rating }
+        if (ratings.size != request.ratings.size) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Duplicate member")
+        return memberService.applyRatings(currentUserId(principal), clubId, ratings)
+    }
+
     @PatchMapping("/{memberId}/deactivate")
     fun deactivate(
         @AuthenticationPrincipal principal: OAuth2User?,
